@@ -16,42 +16,228 @@ MonoBehaviour:
   - id: lightness_field
     kind: 0
     name: "\u53D8\u8F7B"
+    icon: {fileID: 0}
+    description: 
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: '&&&&'
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 0
   - id: strength_field
     kind: 0
     name: "\u529B\u5927\u65E0\u7A77"
+    icon: {fileID: 0}
+    description: 
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: "\xA5\xA5\xA5"
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 0
   - id: beaker
     kind: 1
     name: "\u91CF\u676F"
+    icon: {fileID: 7203128711214186326, guid: 0c4da6fb2f6e148d48016dc0717de2eb, type: 3}
+    description: "\u91CF\u53D6\u6DB2\u4F53\u7684\u57FA\u7840\u5B9E\u9A8C\u8BBE\u65BD"
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: 
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 0
   - id: crucible
     kind: 1
     name: "\u5769\u57DA"
+    icon: {fileID: -2591352095209666701, guid: db036d5c5f5bb4fe8b2495182dcef7f3, type: 3}
+    description: "\u9AD8\u6E29\u52A0\u70ED\u6750\u6599\u7684\u5B9E\u9A8C\u8BBE\u65BD"
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: 
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 0
+  - id: labScale
+    kind: 1
+    name: "\u5929\u5E73"
+    icon: {fileID: 21300000, guid: 2b2ed2e8ca7d4482a3384e8fad98979a, type: 3}
+    description: "\u62D6\u5165\u5B9E\u9A8C\u8BBE\u65BD\u6846\u540E\uFF0C\u53EF\u5728\u5DE6\u53F3\u79E4\u76D8\u653E\u5165\u7BB1\u5B50\u8FDB\u884C\u79F0\u91CD\u3002"
+    fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+    fieldText: 
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags:
+    - id: equipment
+      label: 
+      value: 
+      showInCard: 0
+    unlimited: 0
+  - id: light_box
+    kind: 1
+    name: "\u8F7B\u7BB1"
+    icon: {fileID: 21300000, guid: 8bcff7668583ec7972706e9da0cc80ce, type: 3}
+    description: "\u8F7B\u6728\u7BB1\u3002\u53EF\u7528\u5929\u5E73\u79F0\u91CD\uFF0C\u4E5F\u53EF\u89C2\u5BDF\u5B83\u5728\u6C34\u4E2D\u7684\u6D6E\u6C89\u3002"
+    fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+    fieldText: 
+    weight: 1
+    hostFacilityId: labScale
+    additionalHostFacilityIds:
+    - pool
+    - waterpool
+    waterResponse: 1
+    tags: []
+    unlimited: 1
+  - id: heavy_box
+    kind: 1
+    name: "\u91CD\u7BB1"
+    icon: {fileID: 21300000, guid: aa1269a7af03ea034265368ba09f2a7f, type: 3}
+    description: "\u8F83\u91CD\u7684\u5B9E\u9A8C\u7BB1\uFF0C\u9700\u5148\u653E\u7F6E\u5929\u5E73\u540E\u624D\u53EF\u653E\u5165\u79E4\u76D8\u3002"
+    fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+    fieldText: 
+    weight: 3
+    hostFacilityId: labScale
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 1
+  - id: test_box
+    kind: 1
+    name: "\u5B9E\u9A8C\u7BB1"
+    icon: {fileID: 21300000, guid: 3ecb4e57094840f5b25848e1cf1b201c, type: 3}
+    description: "\u5C06\u5B9E\u9A8C\u7BB1\u62D6\u5230\u5929\u5E73\u79E4\u76D8\u4E0A\u79F0\u91CD\uFF0C\u53EF\u91CD\u590D\u4F7F\u7528\u3002"
+    fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+    fieldText: 
+    weight: 1
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags:
+    - id: prop
+      label: 
+      value: 
+      showInCard: 0
+    unlimited: 1
+  - id: pool
+    kind: 1
+    name: "\u6C34\u6C60"
+    icon: {fileID: 0}
+    description: 
+    fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+    fieldText: 
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 1
+  - id: waterpool
+    kind: 1
+    name: "\u6C34\u69FD"
+    icon: {fileID: 21300000, guid: 2e2e363476080d6dcee2506c516c687a, type: 3}
+    description: "\u5207\u6362\u5230\u6C34\u69FD\u754C\u9762\u540E\u62D6\u5165\u5668\u6750\uFF0C\u518D\u653E\u5165\u6837\u672C\u89C2\u5BDF\u6D6E\u6C89\u3002"
+    fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+    fieldText: 
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags:
+    - id: equipment
+      label: 
+      value: 
+      showInCard: 0
+    unlimited: 0
+  - id: metal_ball
+    kind: 1
+    name: "\u91D1\u5C5E\u7403"
+    icon: {fileID: 21300000, guid: cc7f02cdf03abf418bdb23420d447053, type: 3}
+    description: "\u5B9E\u5FC3\u91D1\u5C5E\u7403\uFF0C\u53EF\u4EE5\u653E\u5728\u5929\u5E73\u4E0A\u79F0\u91CD\u6216\u653E\u5165\u6C34\u6C60\u89C2\u5BDF\u6D6E\u6C89\u3002"
+    fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+    fieldText: 
+    weight: 5
+    hostFacilityId: labScale
+    additionalHostFacilityIds:
+    - pool
+    - waterpool
+    waterResponse: 2
+    tags:
+    - id: prop
+      label: 
+      value: 
+      showInCard: 0
+    unlimited: 1
+  - id: poise_weight
+    kind: 1
+    name: "\u781D\u7801"
+    icon: {fileID: 21300000, guid: 123d22bc58c3c088c8c3beec3278ff37, type: 3}
+    description: "\u6807\u51C6\u781D\u7801\uFF0C\u53EF\u7528\u4E8E\u79F0\u91CD\u548C\u6D6E\u6C89\u5B9E\u9A8C\u3002"
+    fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+    fieldText: 
+    weight: 2
+    hostFacilityId: labScale
+    additionalHostFacilityIds:
+    - pool
+    - waterpool
+    waterResponse: 2
+    tags:
+    - id: prop
+      label: 
+      value: 
+      showInCard: 0
+    unlimited: 1
   - id: test_spell
     kind: 2
     name: "\u8BD5\u9A8C\u7B26\u5492"
+    icon: {fileID: 0}
+    description: 
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: 
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 0
   - id: lightness_spell
     kind: 2
     name: "\u53D8\u8F7B\u7B26\u5492"
+    icon: {fileID: 21300000, guid: 1155f5674bf2425e80a4173a334f0afd, type: 3}
+    description: 
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: 
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 0
   - id: failed_spell
     kind: 2
     name: "\u5931\u8D25\u7684\u7B26\u5492"
+    icon: {fileID: 21300000, guid: 3398f2c11ae74df1a2df993ce77f2530, type: 3}
+    description: 
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: 
+    weight: 0
+    hostFacilityId: 
+    additionalHostFacilityIds: []
+    waterResponse: 0
+    tags: []
+    unlimited: 0
   bags:
   - kind: 0
     label: "\u5B57\u6BB5\u80CC\u5305"
-    capacity: 5
+    capacity: 9999
     startingItems:
     - itemId: lightness_field
       quantity: 9999
@@ -67,14 +253,34 @@ MonoBehaviour:
     workbenchAccess: 2
   - kind: 1
     label: "\u5B9E\u9A8C\u8BBE\u65BD"
-    capacity: 5
+    capacity: 9999
     startingItems:
-    - itemId: beaker
+    - itemId: labScale
       quantity: 1
       name: 
       fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
       fieldText: 
-    - itemId: crucible
+    - itemId: waterpool
+      quantity: 1
+      name: 
+      fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+      fieldText: 
+    - itemId: metal_ball
+      quantity: 1
+      name: 
+      fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+      fieldText: 
+    - itemId: poise_weight
+      quantity: 1
+      name: 
+      fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+      fieldText: 
+    - itemId: light_box
+      quantity: 1
+      name: 
+      fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
+      fieldText: 
+    - itemId: heavy_box
       quantity: 1
       name: 
       fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
@@ -105,5 +311,12 @@ MonoBehaviour:
     label: "\u8303\u56F4"
   recipes:
   - {fileID: 11400000, guid: fdff7f6e215848e993db1cda48437189, type: 2}
+  buffRules:
+  - slotId: 
+    fieldItemId: lightness_spell
+    type: 0
+    amountPerUnit: 0.1
+    target: -1
   failedSpellId: failed_spell
+  legacyWorkbenchSlots: []
   defaultBagIndex: 0

@@ -1,0 +1,31 @@
+PASS resolution 1280x720 expected 1280x720
+PASS default single 
+PASS heading 
+PASS single frame raycast 
+PASS arrows raycast 
+SHOT /tmp/hosdp_shots/1280x720/01_single_empty_1280x720.png
+PASS arrow click to triple 
+PASS triple frames visible 
+PASS equipment frame raycast 
+PASS left frame raycast 
+PASS right frame raycast 
+PASS gap no drop target 
+SHOT /tmp/hosdp_shots/1280x720/02_triple_empty_1280x720.png
+PASS mount scale 
+PASS place light box 
+PASS place poise 
+PASS complete enabled with equipment 
+SHOT /tmp/hosdp_shots/1280x720/03_triple_scale_1280x720.png
+PASS complete click at size 放置了一个『天平』
+
+放置了一个『轻箱』
+
+放置了一个『砝码』
+
+判定：右侧更重
+PASS right arrow to single 
+PASS single place box 
+SHOT /tmp/hosdp_shots/1280x720/04_single_filled_1280x720.png
+PASS spell bag opened 
+SHOT /tmp/hosdp_shots/1280x720/05_spell_bag_1280x720.png
+RESULT pass=19 fail=0

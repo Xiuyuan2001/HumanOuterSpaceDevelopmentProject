@@ -10,7 +10,7 @@ internal sealed class WorkbenchStack
     public AlchemyItem Item => portions[0].Item;
     public InventoryEntry DisplayEntry => portions[0].WithQuantity(Quantity);
 
-    public bool CanAdd(AlchemyItem item, int quantity) => Item.id == item.id && int.MaxValue - Quantity >= quantity;
+    public bool CanAdd(InventoryEntry entry, int quantity) => portions[0].Matches(entry.Item, entry.Buffs) && int.MaxValue - Quantity >= quantity;
 
     public bool ContainsHome(ItemSlot home) => FindPortion(home) >= 0;
 

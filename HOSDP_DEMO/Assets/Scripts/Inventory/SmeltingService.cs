@@ -13,14 +13,15 @@ internal sealed class SmeltingService
     private readonly AlchemyDemoConfig config;      // 获得当前的配方和工作台槽位配置
     private readonly InventoryState inventory;
     private readonly Dictionary<string, int> slotIndices = new Dictionary<string, int>();
+    private readonly IReadOnlyList<WorkbenchSlotConfig> slots;
     private readonly int slotCount;
 
     public SmeltingService(AlchemyDemoConfig config, InventoryState inventory)
     {
         this.config = config;
         this.inventory = inventory;
-        var slots = config.workbench;
-        slotCount = slots.Length;
+        slots = config.GetWorkbenchSlots();
+        slotCount = slots.Count;
 
         for (var i = 0; i < slotCount; i++)
         {
@@ -53,11 +54,11 @@ internal sealed class SmeltingService
         foreach (var recipe in config.recipes)
         {
             if (recipe != null && TryMatch(recipe, contents, occupied, out var costs))
-                return StoreResult(costs, recipe.resultItemId, recipe.resultQuantity, out output);
+                return StoreResult(costs, recipe.resultItemId, recipe.resultQuantity, BuildBuffs(costs, contents), out output);
         }
 
-        // 未匹配配方时扣掉整个工作台的材料
-        return StoreResult(placedQuantities, config.failedSpellId, 1, out output);
+        // 未匹配配方时扣掉整个工作台的材料，失败符咒不带 Buff
+        return StoreResult(placedQuantities, config.failedSpellId, 1, SpellBuffs.Empty, out output);
     }
 
     private bool TryMatch(SmeltingRecipe recipe, InventoryEntry[] contents, int occupied, out int[] costs)
@@ -85,8 +86,40 @@ internal sealed class SmeltingService
         return true;
     }
 
-    private SmeltingResult StoreResult(int[] costs, string itemId, int quantity, out AlchemyItem output) =>
-        inventory.TryCommitSmelt(costs, itemId, quantity, out output)
+    // 只按实际扣掉的数量累计，槽位里剩下的余量不参与效果。
+    private SpellBuffs BuildBuffs(int[] costs, InventoryEntry[] contents)
+    {
+        decimal equipment = 0m;
+        decimal sample = 0m;
+        for (var i = 0; i < slotCount; i++)
+        {
+            var quantity = costs[i];
+            var item = contents[i]?.Item;
+            if (quantity <= 0 || item == null)
+                continue;
+
+            foreach (var rule in config.buffRules)
+            {
+                if (rule.type != SpellBuffType.Lightness || !string.Equals(rule.slotId, slots[i].id) ||
+                    !string.Equals(rule.fieldItemId, item.id))
+                    continue;
+
+                var amount = (decimal)rule.amountPerUnit * quantity;
+                if ((rule.target & LabBuffTarget.Equipment) != 0)
+                    equipment += amount;
+                if ((rule.target & LabBuffTarget.Sample) != 0)
+                    sample += amount;
+            }
+        }
+
+        return new SpellBuffs(equipment, sample);
+    }
+
+    private SmeltingResult StoreResult(
+        int[] costs, string itemId, int quantity, SpellBuffs buffs, out AlchemyItem output)
+    {
+        return inventory.TryCommitSmelt(costs, itemId, quantity, buffs, out output)
             ? SmeltingResult.Stored
             : SmeltingResult.OutputUnavailable;
+    }
 }

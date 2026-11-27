@@ -6,11 +6,6 @@ public sealed class AlchemySession : MonoBehaviour
 
     public InventoryState Inventory { get; private set; }
     internal AlchemyDemoConfig Config => config;
-    internal SmeltingService Smelting { get; private set; }
 
-    private void Awake()
-    {
-        Inventory = new InventoryState(config);
-        Smelting = new SmeltingService(config, Inventory);
-    }
+    internal void Initialize() => Inventory = new InventoryState(config);
 }

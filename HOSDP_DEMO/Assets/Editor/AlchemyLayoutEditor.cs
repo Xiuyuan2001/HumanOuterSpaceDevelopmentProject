@@ -11,20 +11,23 @@ internal static class AlchemyLayoutEditor
     private static bool CanSync(MenuCommand command)
     {
         var manager = (UIManager)command.context;
-        return !Application.isPlaying && manager.TryGetComponent<AlchemyUI>(out _);
+        return !Application.isPlaying && (manager.TryGetComponent<AlchemyUI>(out _) ||
+                                          manager.TryGetComponent<SharedInventoryUI>(out _));
     }
 
     [MenuItem(Menu)]
     private static void Sync(MenuCommand command)
     {
-        var layout = ((UIManager)command.context).GetComponent<AlchemyUI>();
-        var previewInventory = new InventoryState(layout.PreviewConfig);
+        var manager = (UIManager)command.context;
         var undoGroup = Undo.GetCurrentGroup();
         Undo.SetCurrentGroupName(UndoLabel);
-        Undo.RegisterFullObjectHierarchyUndo(layout.gameObject, UndoLabel);
-        layout.BuildPreview(previewInventory, CreatePrefabChild);
+        Undo.RegisterFullObjectHierarchyUndo(manager.gameObject, UndoLabel);
+        if (manager.TryGetComponent<AlchemyUI>(out var table))
+            table.BuildPreview(CreatePrefabChild);
+        else
+            manager.GetComponent<SharedInventoryUI>().BuildPreview(CreatePrefabChild);
 
-        foreach (var component in layout.GetComponentsInChildren<Component>(true))
+        foreach (var component in manager.GetComponentsInChildren<Component>(true))
         {
             if (!PrefabUtility.IsPartOfPrefabInstance(component))
                 continue;
@@ -34,7 +37,7 @@ internal static class AlchemyLayoutEditor
                 PrefabUtility.RecordPrefabInstancePropertyModifications(component.gameObject);
         }
 
-        EditorSceneManager.MarkSceneDirty(layout.gameObject.scene);
+        EditorSceneManager.MarkSceneDirty(manager.gameObject.scene);
         Undo.CollapseUndoOperations(undoGroup);
     }
 

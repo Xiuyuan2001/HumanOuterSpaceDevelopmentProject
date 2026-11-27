@@ -11,14 +11,27 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
     [SerializeField] private ScrollRect scroll;
     [SerializeField] private RectTransform pagePrefab;
     [SerializeField] private ItemSlotUI slotPrefab;
+    [SerializeField] private ItemSlotUI spellSlotPrefab;
+    [SerializeField] private FacilitySlotUI facilitySlotPrefab;
     [SerializeField] private Color selectedTab;
     [SerializeField] private Color idleTab;
 
+    private AlchemyDemoConfig config;
+    private Func<GameObject, Transform, GameObject> spawn;
     private int bagCount;
-    private int selectedBag;
+    private int selectedBag = -1;
+
+    internal void ValidateReferences()
+    {
+        if (tabsRoot == null || tabPrefab == null || scroll == null || scroll.viewport == null ||
+            pagePrefab == null || slotPrefab == null || facilitySlotPrefab == null)
+            throw new InvalidOperationException("共享背包缺少标签、滚动区域或卡片预制体引用。");
+    }
 
     protected override void BuildLayout(AlchemyDemoConfig config, Func<GameObject, Transform, GameObject> spawn)
     {
+        this.config = config;
+        this.spawn = spawn;
         bagCount = config.bags.Length;
         EnsureChildren(tabsRoot, tabPrefab, bagCount, spawn);
         EnsureChildren(scroll.viewport, pagePrefab, bagCount, spawn);
@@ -30,18 +43,60 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
             var tab = tabsRoot.GetChild(i).GetComponent<Button>();
             tab.name = bag.label;
             tab.GetComponentInChildren<TMP_Text>(true).text = bag.label;
-
             var page = scroll.viewport.GetChild(i);
             page.name = bag.label;
-            BuildSlots(page, slotPrefab, bag.SlotCount, spawn,
-                slot => ItemSlot.InBag(bagIndex, slot),
-                (child, slot) => child.name = $"Slot {slot + 1:D2}");
+            // An editor preview may have serialized cards for a different bag order.
+            var nextMatchingSlot = 0;
+            for (var j = 0; j < page.childCount; j++)
+            {
+                var child = page.GetChild(j);
+                var matches = bag.kind == BagKind.Facility
+                    ? child.TryGetComponent<FacilitySlotUI>(out _)
+                    : child.TryGetComponent<ItemSlotUI>(out _);
+                if (matches)
+                    child.SetSiblingIndex(nextMatchingSlot++);
+            }
 
             if (Drag != null)
                 tab.onClick.AddListener(() => SelectBag(bagIndex));
         }
 
         SelectBag(config.DefaultBagIndex);
+    }
+
+    internal void Open(BagKind kind)
+    {
+        var index = Array.FindIndex(config.bags, bag => bag.kind == kind);
+        SelectBag(index >= 0 ? index : config.DefaultBagIndex);
+    }
+
+    // 卡片数量跟随背包里的实际物品，增删物品后重新生成
+    private protected override void RebuildSlots()
+    {
+        ResetRefreshers();
+        for (var i = 0; i < bagCount; i++)
+            BuildBagSlots(i, scroll.viewport.GetChild(i));
+    }
+
+    private void BuildBagSlots(int bagIndex, Transform page)
+    {
+        var occupied = GetOccupiedSlots(bagIndex);
+        var kind = config.bags[bagIndex].kind;
+        var isFacility = kind == BagKind.Facility;
+        Action<Transform, ItemSlot> bind = isFacility ? BindFacilitySlot : BindItemSlot;
+        Component prefab = isFacility ? facilitySlotPrefab
+            : kind == BagKind.Spell && spellSlotPrefab != null ? spellSlotPrefab
+            : slotPrefab;
+        for (var i = 0; i < occupied.Count; i++)
+        {
+            if (i == page.childCount || page.GetChild(i).GetComponent(prefab.GetType()) == null)
+                spawn(prefab.gameObject, page).transform.SetSiblingIndex(i);
+        }
+
+        BuildSlots(page, prefab, occupied.Count, spawn,
+            index => ItemSlot.InBag(bagIndex, occupied[index]),
+            (child, index) => child.name = $"Slot {occupied[index] + 1:D2}",
+            bind);
     }
 
     private void SelectBag(int index)
@@ -64,6 +119,6 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
     public void OnDrop(PointerEventData eventData)
     {
         if (selectedBag >= 0)
-            Drag.DropOnBag(selectedBag, eventData);
+            Drag?.DropOnBag(selectedBag, eventData);
     }
 }

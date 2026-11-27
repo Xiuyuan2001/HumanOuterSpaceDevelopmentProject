@@ -4,7 +4,7 @@ using UnityEngine;
 
 public abstract class SlotPanelUI : UIBase
 {
-    private readonly List<(ItemSlotUI View, ItemSlot Address)> slots = new List<(ItemSlotUI, ItemSlot)>();
+    private readonly List<Action> refreshers = new List<Action>();
     private InventoryState state;
 
     protected ItemDragUI Drag { get; private set; }
@@ -15,7 +15,7 @@ public abstract class SlotPanelUI : UIBase
     {
         this.state = state;
         Drag = drag;
-        slots.Clear();
+        refreshers.Clear();
         BuildLayout(config, spawn);
         Refresh();
     }
@@ -24,24 +24,48 @@ public abstract class SlotPanelUI : UIBase
 
     internal void Refresh()
     {
-        foreach (var (view, address) in slots)
-            view.Display(state.GetItem(address));
+        RebuildSlots();
+        foreach (var refresh in refreshers)
+            refresh();
     }
+
+    // 库存变化后重新同步卡片数量和绑定；默认只刷新显示
+    private protected virtual void RebuildSlots() { }
+
+    private protected void ResetRefreshers() => refreshers.Clear();
+
+    // 登记卡片刷新，Refresh 时重新读取库存
+    private protected void TrackRefresh(Action refresh) => refreshers.Add(refresh);
+
+    private protected InventoryEntry GetItem(ItemSlot slot) => state.GetItem(slot);
+
+    private protected List<int> GetOccupiedSlots(int bag) => state.GetOccupiedSlots(bag);
 
     private protected void BuildSlots(
         Transform root, Component prefab, int count, Func<GameObject, Transform, GameObject> spawn,
-        Func<int, ItemSlot> addressAt, Action<Transform, int> labelSlot)
+        Func<int, ItemSlot> addressAt, Action<Transform, int> labelSlot, Action<Transform, ItemSlot> bindSlot)
     {
         EnsureChildren(root, prefab, count, spawn);
         for (var i = 0; i < count; i++)
         {
             var child = root.GetChild(i);
             labelSlot(child, i);
-            var view = child.GetComponentInChildren<ItemSlotUI>(true);
-            var address = addressAt(i);
-            view.Bind(Drag, address);
-            slots.Add((view, address));
+            bindSlot(child, addressAt(i));
         }
+    }
+
+    private protected void BindItemSlot(Transform card, ItemSlot address)
+    {
+        var view = card.GetComponentInChildren<ItemSlotUI>(true);
+        view.Bind(Drag, address);
+        TrackRefresh(() => view.Display(GetItem(address)));
+    }
+
+    private protected void BindFacilitySlot(Transform card, ItemSlot address)
+    {
+        var view = card.GetComponentInChildren<FacilitySlotUI>(true);
+        view.Bind(Drag, address);
+        TrackRefresh(() => view.Display(GetItem(address)));
     }
 
     protected static void EnsureChildren(

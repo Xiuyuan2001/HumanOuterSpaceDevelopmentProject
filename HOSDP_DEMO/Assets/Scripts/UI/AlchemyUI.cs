@@ -1,53 +1,42 @@
 using System;
 using UnityEngine;
 
-[RequireComponent(typeof(UIManager))]
-public sealed class AlchemyUI : MonoBehaviour
+public sealed class AlchemyUI : RoomUI
 {
-    [SerializeField] private AlchemySession session;
-    [SerializeField] private InventoryUI inventory;
     [SerializeField] private WorkbenchUI workbench;
-    [SerializeField] private ItemDragUI drag;
+    [SerializeField] private AlchemyDemoConfig previewConfig;
 
-    public InventoryState Inventory { get; private set; }
+    private InventoryState inventory;
 
-    private void Start()
+    internal override BagKind DefaultBag => BagKind.Field;
+    internal override RoomDragMode DragMode => RoomDragMode.Workbench;
+    protected override AlchemyRoom Destination => AlchemyRoom.Lab;
+
+    protected override void PrepareRoom(AlchemySession session, ItemDragUI drag)
     {
-        Inventory = session.Inventory;
-        drag.Initialize(Inventory);
-        BuildViews(session.Config, Inventory, drag, (prefab, parent) => Instantiate(prefab, parent));
-        workbench.InitializeSmelting(session.Smelting);
-        Inventory.Changed += RefreshViews;
+        if (workbench == null)
+            throw new InvalidOperationException("Table 缺少 WorkbenchUI 引用。");
 
-        var ui = GetComponent<UIManager>();
-        ui.Show(inventory);
-        ui.Show(workbench);
+        workbench.ValidateReferences();
+        workbench.Build(session.Config, session.Inventory, drag, (prefab, parent) => Instantiate(prefab, parent));
+        workbench.InitializeSmelting(new SmeltingService(session.Config, session.Inventory));
+        inventory = session.Inventory;
     }
 
-    private void BuildViews(
-        AlchemyDemoConfig config, InventoryState inventoryState, ItemDragUI interaction,
-        Func<GameObject, Transform, GameObject> spawn)
+    private void OnEnable()
     {
-        inventory.Build(config, inventoryState, interaction, spawn);
-        workbench.Build(config, inventoryState, interaction, spawn);
+        if (inventory != null)
+            inventory.Changed += workbench.Refresh;
     }
 
-    private void RefreshViews()
+    private void OnDisable()
     {
-        inventory.Refresh();
-        workbench.Refresh();
-    }
-
-    private void OnDestroy()
-    {
-        if (Inventory != null)
-            Inventory.Changed -= RefreshViews;
+        if (inventory != null)
+            inventory.Changed -= workbench.Refresh;
     }
 
 #if UNITY_EDITOR
-    public AlchemyDemoConfig PreviewConfig => session.Config;
-
-    public void BuildPreview(InventoryState previewInventory, Func<GameObject, Transform, GameObject> spawn) =>
-        BuildViews(PreviewConfig, previewInventory, null, spawn);
+    public void BuildPreview(Func<GameObject, Transform, GameObject> spawn) =>
+        workbench.Build(previewConfig, new InventoryState(previewConfig), null, spawn);
 #endif
 }
