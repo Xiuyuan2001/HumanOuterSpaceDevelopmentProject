@@ -13,6 +13,7 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
     [SerializeField] private ItemSlotUI slotPrefab;
     [SerializeField] private ItemSlotUI spellSlotPrefab;
     [SerializeField] private FacilitySlotUI facilitySlotPrefab;
+    [SerializeField] private TMP_InputField fieldGuessPrefab;
     [SerializeField] private Color selectedTab;
     [SerializeField] private Color idleTab;
 
@@ -20,12 +21,15 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
     private Func<GameObject, Transform, GameObject> spawn;
     private int bagCount;
     private int selectedBag = -1;
+    private TMP_InputField guessEditor;
+    private ItemSlotUI editingCard;
+    private string editingFieldId;
 
     internal void ValidateReferences()
     {
         if (tabsRoot == null || tabPrefab == null || scroll == null || scroll.viewport == null ||
-            pagePrefab == null || slotPrefab == null || facilitySlotPrefab == null)
-            throw new InvalidOperationException("共享背包缺少标签、滚动区域或卡片预制体引用。");
+            pagePrefab == null || slotPrefab == null || facilitySlotPrefab == null || fieldGuessPrefab == null)
+            throw new InvalidOperationException("共享背包缺少标签、滚动区域、卡片或字段输入框引用。");
     }
 
     protected override void BuildLayout(AlchemyDemoConfig config, Func<GameObject, Transform, GameObject> spawn)
@@ -73,6 +77,9 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
     // 卡片数量跟随背包里的实际物品，增删物品后重新生成
     private protected override void RebuildSlots()
     {
+        if (editingCard != null)
+            FinishGuess(guessEditor.text);
+
         ResetRefreshers();
         for (var i = 0; i < bagCount; i++)
             BuildBagSlots(i, scroll.viewport.GetChild(i));
@@ -84,6 +91,8 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
         var kind = config.bags[bagIndex].kind;
         var isFacility = kind == BagKind.Facility;
         Action<Transform, ItemSlot> bind = isFacility ? BindFacilitySlot : BindItemSlot;
+        if (kind == BagKind.Field && Drag != null)
+            bind = (card, address) => BindItemSlot(card, address, BeginGuess);
         Component prefab = isFacility ? facilitySlotPrefab
             : kind == BagKind.Spell && spellSlotPrefab != null ? spellSlotPrefab
             : slotPrefab;
@@ -101,6 +110,8 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
 
     private void SelectBag(int index)
     {
+        if (editingCard != null)
+            FinishGuess(guessEditor.text);
         Drag?.Cancel();
         selectedBag = index;
         for (var i = 0; i < bagCount; i++)
@@ -114,6 +125,63 @@ public sealed class InventoryUI : SlotPanelUI, IDropHandler
         scroll.StopMovement();
         if (scroll.content != null)
             scroll.verticalNormalizedPosition = 1;
+    }
+
+    private void BeginGuess(ItemSlotUI card, string fieldId)
+    {
+        if (editingCard == card)
+            return;
+
+        if (editingCard != null)
+            FinishGuess(guessEditor.text);
+
+        if (guessEditor == null)
+        {
+            guessEditor = Instantiate(fieldGuessPrefab, transform);
+            guessEditor.onEndEdit.AddListener(text => FinishGuess(text, guessEditor.wasCanceled));
+        }
+
+        editingCard = card;
+        editingFieldId = fieldId;
+        var title = card.SetGuessEditing(true);
+        var editorRect = (RectTransform)guessEditor.transform;
+        editorRect.SetParent(title.parent, false);
+        editorRect.anchorMin = title.anchorMin;
+        editorRect.anchorMax = title.anchorMax;
+        editorRect.offsetMin = title.offsetMin;
+        editorRect.offsetMax = title.offsetMax;
+        editorRect.SetAsLastSibling();
+        guessEditor.SetTextWithoutNotify(Presentation.Knowledge.GetGuess(fieldId));
+        guessEditor.gameObject.SetActive(true);
+        guessEditor.Select();
+        guessEditor.ActivateInputField();
+    }
+
+    private void FinishGuess(string text, bool canceled = false)
+    {
+        if (editingCard == null)
+            return;
+
+        var fieldId = editingFieldId;
+        var card = editingCard;
+        editingCard = null;
+        editingFieldId = null;
+        guessEditor.gameObject.SetActive(false);
+        guessEditor.transform.SetParent(transform, false);
+        var eventSystem = EventSystem.current;
+        if (eventSystem != null && !eventSystem.alreadySelecting &&
+            eventSystem.currentSelectedGameObject == guessEditor.gameObject)
+            eventSystem.SetSelectedGameObject(null);
+        card.SetGuessEditing(false);
+        if (!canceled)
+            Presentation.Knowledge.SaveGuess(fieldId, text);
+    }
+
+    protected override void OnDisable()
+    {
+        if (editingCard != null)
+            FinishGuess(guessEditor.text);
+        base.OnDisable();
     }
 
     public void OnDrop(PointerEventData eventData)

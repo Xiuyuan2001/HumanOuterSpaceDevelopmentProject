@@ -29,10 +29,12 @@ public sealed class LabDropTarget : MonoBehaviour, IDropHandler
         Display(null, string.Empty);
     }
 
-    internal void Display(LabItemInstance instance, string emptyHint)
+    internal void Display(LabItemInstance instance, string emptyHint, bool spellQueued = false)
     {
         var occupied = instance != null;
         frame.color = occupied ? frameColor : new Color(frameColor.r, frameColor.g, frameColor.b, frameColor.a * 0.85f);
+        if (spellQueued)
+            frame.color = new Color(0.58f, 0.94f, 0.9f, 1f);
         icon.gameObject.SetActive(occupied && instance.Item.icon != null);
         if (occupied && instance.Item.icon != null)
             icon.sprite = instance.Item.icon;
@@ -55,5 +57,5 @@ public sealed class LabDropTarget : MonoBehaviour, IDropHandler
     private static string FormatPercent(decimal value) =>
         (value * 100m).ToString("0.#", CultureInfo.InvariantCulture) + "%";
 
-    public void OnDrop(PointerEventData eventData) => lab.Drop(role, eventData);
+    public void OnDrop(PointerEventData eventData) => lab.DropFacility(role, eventData);
 }

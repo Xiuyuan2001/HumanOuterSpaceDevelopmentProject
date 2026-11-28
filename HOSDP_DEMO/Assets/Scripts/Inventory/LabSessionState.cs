@@ -24,6 +24,20 @@ public enum LabSlotRole
     Right
 }
 
+internal readonly struct PendingLabSpell
+{
+    internal PendingLabSpell(LabSlotRole target, ItemSlot source, InventoryEntry entry)
+    {
+        Target = target;
+        Source = source;
+        Entry = entry;
+    }
+
+    internal LabSlotRole Target { get; }
+    internal ItemSlot Source { get; }
+    internal InventoryEntry Entry { get; }
+}
+
 // 一次 Lab 访问的排版、摆放实例与效果。完成、切换布局或离开时整体丢弃。
 public sealed class LabSessionState
 {
@@ -41,6 +55,7 @@ public sealed class LabSessionState
     public LabItemInstance Single { get; private set; }
     public LabItemInstance Equipment { get; private set; }
     public IReadOnlyList<LabItemInstance> Samples { get; }
+    internal PendingLabSpell? PendingSpell { get; private set; }
 
     public bool CanComplete => Layout == LabLayoutMode.Single ? Single != null : Equipment != null;
 
@@ -52,6 +67,26 @@ public sealed class LabSessionState
         LabSlotRole.Right => samples[1],
         _ => null
     };
+
+    internal bool CanQueueSpell(LabSlotRole role) => !PendingSpell.HasValue && Get(role) != null;
+
+    internal bool TryQueueSpell(LabSlotRole role, ItemSlot source, InventoryEntry entry)
+    {
+        if (entry.Item.kind != BagKind.Spell || !CanQueueSpell(role))
+            return false;
+
+        PendingSpell = new PendingLabSpell(role, source, entry);
+        return true;
+    }
+
+    internal bool ClearSpell(LabSlotRole role)
+    {
+        if (PendingSpell?.Target != role)
+            return false;
+
+        PendingSpell = null;
+        return true;
+    }
 
     public bool CanPlace(LabSlotRole role, AlchemyItem item)
     {
@@ -94,23 +129,6 @@ public sealed class LabSessionState
         return true;
     }
 
-    // 只判断能否产生实际变化；数量为 0、目标不符或已经满 100% 都返回 false。
-    internal bool CanApplyLightness(LabSlotRole role, SpellBuffs buffs)
-    {
-        var target = Get(role);
-        if (target == null || buffs == null)
-            return false;
-
-        return buffs.LightnessFor(target.Category) > 0m && target.Lightness < 1m;
-    }
-
-    internal bool TryApplyLightness(LabSlotRole role, SpellBuffs buffs)
-    {
-        var target = Get(role);
-        return target != null && buffs != null &&
-               target.TryApplyLightness(buffs.LightnessFor(target.Category));
-    }
-
     internal ScaleComparisonResult EvaluateScale()
     {
         if (samples[0] == null && samples[1] == null)
@@ -128,6 +146,7 @@ public sealed class LabSessionState
     {
         Single = null;
         Equipment = null;
+        PendingSpell = null;
         Array.Clear(samples, 0, samples.Length);
     }
 

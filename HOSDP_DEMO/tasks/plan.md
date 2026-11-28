@@ -1,5 +1,11 @@
 # Unity 多场景实施计划
 
+Table 与共享背包本轮以[长按合成、字段猜测与符咒解密显示计划](table-knowledge-plan.md)为准，实施任务见[任务清单](todo.md)第 8 节。
+
+Lab 当前交互以[符咒框与长按完成计划](lab-spell-slots-plan.md)为准，实施任务见[任务清单](todo.md)第 7 节。
+
+本轮以[无限物品、工作台单字段与符咒词条](unlimited-spell-plan.md)为准，任务与验收见[任务清单](todo.md)第 6 节。
+
 Lab 后续以[放置布局修订计划](lab-scale-plan.md)为准，实施任务见[任务清单](todo.md)的第 5 节。
 
 ## 目标与验收

@@ -8,13 +8,16 @@ public abstract class SlotPanelUI : UIBase
     private InventoryState state;
 
     protected ItemDragUI Drag { get; private set; }
+    private protected AlchemyPresentation Presentation { get; private set; }
+    private protected bool HasWorkbenchItems => state.HasWorkbenchItems;
 
     internal void Build(
         AlchemyDemoConfig config, InventoryState state, ItemDragUI drag,
-        Func<GameObject, Transform, GameObject> spawn)
+        Func<GameObject, Transform, GameObject> spawn, AlchemyPresentation presentation = null)
     {
         this.state = state;
         Drag = drag;
+        Presentation = presentation ?? new AlchemyPresentation(config, new AlchemyKnowledge());
         refreshers.Clear();
         BuildLayout(config, spawn);
         Refresh();
@@ -25,6 +28,11 @@ public abstract class SlotPanelUI : UIBase
     internal void Refresh()
     {
         RebuildSlots();
+        RefreshPresentation();
+    }
+
+    internal void RefreshPresentation()
+    {
         foreach (var refresh in refreshers)
             refresh();
     }
@@ -54,11 +62,14 @@ public abstract class SlotPanelUI : UIBase
         }
     }
 
-    private protected void BindItemSlot(Transform card, ItemSlot address)
+    private protected void BindItemSlot(Transform card, ItemSlot address) => BindItemSlot(card, address, null);
+
+    private protected void BindItemSlot(
+        Transform card, ItemSlot address, Action<ItemSlotUI, string> editGuess)
     {
         var view = card.GetComponentInChildren<ItemSlotUI>(true);
-        view.Bind(Drag, address);
-        TrackRefresh(() => view.Display(GetItem(address)));
+        view.Bind(Drag, address, editGuess);
+        TrackRefresh(() => view.Display(GetItem(address), Presentation));
     }
 
     private protected void BindFacilitySlot(Transform card, ItemSlot address)

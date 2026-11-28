@@ -17,14 +17,13 @@ internal readonly struct ItemSlot
 
     public static ItemSlot InBag(int bag, int index) => new ItemSlot(bag, index);
     public static ItemSlot OnWorkbench(int index) => new ItemSlot(WorkbenchBag, index);
-    public bool IsSameSlot(ItemSlot other) => Bag == other.Bag && Index == other.Index;
 }
 
 // 每个物品的信息 - 包括物品本身、归属位置、显示模式、是否允许放入工作台、数量
 internal sealed class InventoryEntry
 {
-    public InventoryEntry(AlchemyItem item, ItemSlot home, BagConfig bag, int quantity, SpellBuffs buffs = null)
-        : this(item, home, bag.ShowsFieldText, bag.AllowsWorkbench, quantity, buffs ?? SpellBuffs.Empty)
+    public InventoryEntry(AlchemyItem item, ItemSlot home, BagConfig bag, int quantity)
+        : this(item, home, bag.ShowsFieldText, bag.AllowsWorkbench, quantity, new SpellBuffs(item))
     {
     }
 
@@ -47,8 +46,6 @@ internal sealed class InventoryEntry
 
     public InventoryEntry WithQuantity(int quantity) =>
         new InventoryEntry(Item, Home, ShowsFieldText, AllowsWorkbench, quantity, Buffs);
-
-    public bool Matches(AlchemyItem item, SpellBuffs buffs) => Item.id == item.id && Buffs.Equals(buffs);
 }
 
 // Inventory Model
@@ -57,8 +54,10 @@ public sealed class InventoryState
     private readonly BagConfig[] bagConfigs;            // 背包条目
     private readonly Dictionary<string, AlchemyItem> catalog = new Dictionary<string, AlchemyItem>();    // item.id - item 映射
     private readonly InventoryEntry[][] bags;           // 背包的物品栈
-    private readonly WorkbenchStack[] workbench;
+    private readonly InventoryEntry[] workbench;
     private readonly Dictionary<ItemSlot, (AlchemyItem Item, int Quantity)> labReturns = new();
+
+    internal bool HasWorkbenchItems => Array.Exists(workbench, entry => entry != null);
 
     // Model 的构造函数，初始化背包和工作台的物品栈
     public InventoryState(AlchemyDemoConfig config)
@@ -97,7 +96,7 @@ public sealed class InventoryState
             }
         }
 
-        workbench = new WorkbenchStack[config.GetWorkbenchSlots().Count];
+        workbench = new InventoryEntry[config.GetWorkbenchSlots().Count];
     }
 
     public event Action Changed;        // Changed 事件 - 后续升级 事件总线 统一注册/反注册管理
@@ -119,12 +118,11 @@ public sealed class InventoryState
         var item = FindItem(itemId);
 
         // target（ItemSlot） 包含 bag 和 index，表示物品要放入的背包和格子索引
-        if (item == null || quantity < 1 || !TryFindAddSlot(item, quantity, SpellBuffs.Empty, out var target))
+        if (item == null || quantity < 1 || !TryFindAddSlot(item, quantity, out var target))
             return false;
 
-        AddToBagSlot(target, item, quantity);
-
-        Changed?.Invoke();
+        if (AddToBagSlot(target, item, quantity))
+            Changed?.Invoke();
         return true;
     }
 
@@ -155,11 +153,14 @@ public sealed class InventoryState
         return true;
     }
 
-    // 供道具使用入口在效果执行成功后扣减库存
-    public bool TryUse(string itemId, int quantity = 1) => TryRemove(itemId, quantity);
+    // 无限物品取用时只要求该物品已在背包。
+    public bool TryUse(string itemId, int quantity = 1) =>
+        FindItem(itemId)?.unlimited == true
+            ? quantity > 0 && GetQuantity(itemId) > 0
+            : TryRemove(itemId, quantity);
 
     internal InventoryEntry GetItem(ItemSlot slot) =>
-        slot.IsWorkbench ? workbench[slot.Index]?.DisplayEntry : bags[slot.Bag][slot.Index];
+        slot.IsWorkbench ? workbench[slot.Index] : bags[slot.Bag][slot.Index];
 
     // 背包里实际有物品的格子索引，UI 按这些位置生成卡片
     internal List<int> GetOccupiedSlots(int bag)
@@ -175,7 +176,7 @@ public sealed class InventoryState
     internal InventoryEntry GetMovableItem(ItemSlot slot)
     {
         var entry = GetItem(slot);
-        return entry?.AllowsWorkbench == true ? entry : null;
+        return entry?.Item.kind == BagKind.Field && entry.AllowsWorkbench ? entry : null;
     }
 
     internal InventoryEntry GetLabMovableItem(ItemSlot slot)
@@ -196,17 +197,14 @@ public sealed class InventoryState
         return true;
     }
 
-    internal bool CanSpendSpell(ItemSlot source, InventoryEntry entry) =>
-        GetLabMovableItem(source) == entry && entry.Item.kind == BagKind.Spell;
-
-    internal bool TrySpendSpell(ItemSlot source, InventoryEntry entry)
+    // 调用方已通过当前拖拽校验，并且效果已经更新目标实例。
+    internal void SpendSpell(ItemSlot source, InventoryEntry entry)
     {
-        if (!CanSpendSpell(source, entry))
-            return false;
+        if (entry.Item.unlimited)
+            return;
 
         RemoveOne(source, entry);
         Changed?.Invoke();
-        return true;
     }
 
     private void RemoveOne(ItemSlot source, InventoryEntry entry)
@@ -214,8 +212,6 @@ public sealed class InventoryState
         if (--entry.Quantity == 0)
             bags[source.Bag][source.Index] = null;
     }
-
-    internal void NotifyChanged() => Changed?.Invoke();
 
     internal void ReturnLabItems()
     {
@@ -230,108 +226,62 @@ public sealed class InventoryState
 
     internal bool IsStandaloneFacility(string itemId) => FindItem(itemId)?.IsStandaloneFacility == true;
 
-    // target 代表要放入的工作台槽位索引，source 代表要移动的物品来源格子
     internal bool TryPlace(ItemSlot source, int target)
     {
-        // 如果源格子和目标格子是同一个工作台槽位，就跳过 
-        if (source.IsWorkbench && source.Index == target)
+        if (workbench[target] != null)
             return false;
 
         var entry = GetMovableItem(source);
-        var targetStack = workbench[target];
-
         if (entry == null)
-            return false;
-
-        var quantity = source.IsWorkbench ? entry.Quantity : 1;
-        if (targetStack != null && !targetStack.CanAdd(entry, quantity))
             return false;
 
         if (source.IsWorkbench)
         {
-            if (targetStack == null)
-                workbench[target] = workbench[source.Index];
-            else
-                targetStack.Merge(workbench[source.Index]);
+            workbench[target] = entry;
             workbench[source.Index] = null;
         }
         else
         {
-            if (targetStack == null)
-                workbench[target] = targetStack = new WorkbenchStack();
-            targetStack.Add(entry, quantity);
-
-            entry.Quantity -= quantity;
-            if (entry.Quantity == 0)
-                bags[source.Bag][source.Index] = null;
+            workbench[target] = entry.WithQuantity(1);
+            if (!entry.Item.unlimited)
+                RemoveOne(source, entry);
         }
 
         Changed?.Invoke();
         return true;
     }
 
-    // 回包逻辑
     internal bool TryReturn(ItemSlot source, int targetBag)
     {
         if (!source.IsWorkbench)
             return false;
 
-        var stack = workbench[source.Index];
-        if (stack == null)
+        var entry = workbench[source.Index];
+        if (entry == null || entry.Home.Bag != targetBag)
             return false;
 
-        var canReturn = false;
-        foreach (var portion in stack.Portions)
+        if (!entry.Item.unlimited)
         {
-            if (portion.Home.Bag != targetBag)
-                continue;
-
-            var existing = bags[targetBag][portion.Home.Index];
-            if (existing != null && int.MaxValue - existing.Quantity < portion.Quantity)
+            if (GetItem(entry.Home)?.Quantity == int.MaxValue)
                 return false;
-            canReturn = true;
+            AddToBagSlot(entry.Home, entry.Item, 1);
         }
 
-        if (!canReturn)
-            return false;
-
-        for (var i = stack.Portions.Count - 1; i >= 0; i--)
-        {
-            var portion = stack.Portions[i];
-            if (portion.Home.Bag == targetBag)
-            {
-                AddToBagSlot(portion.Home, portion.Item, portion.Quantity, portion.Buffs);
-                stack.RemovePortionAt(i);
-            }
-        }
-
-        if (stack.Quantity == 0)
-            workbench[source.Index] = null;
+        workbench[source.Index] = null;
         Changed?.Invoke();
         return true;
     }
 
-    internal bool TryCommitSmelt(int[] ingredients, string outputId, int quantity, SpellBuffs buffs, out AlchemyItem output)
+    internal bool TryCommitSmelt(string outputId, int quantity, out AlchemyItem output)
     {
         output = FindItem(outputId);
-        // 先为产物找位置，再一次性扣材料并增加产物
+        // 配方覆盖整张工作台。先确认产物能入包，再一次性清空已占用槽。
         if (output == null || output.kind != BagKind.Spell || quantity < 1 ||
-            !TryFindAddSlot(output, quantity, buffs, out var target))
+            !TryFindAddSlot(output, quantity, out var target))
             return false;
 
-        for (var i = 0; i < ingredients.Length; i++)
-        {
-            var amount = ingredients[i];
-            if (amount == 0)
-                continue;
-
-            var stack = workbench[i];
-            stack.Consume(amount);
-            if (stack.Quantity == 0)
-                workbench[i] = null;
-        }
-
-        AddToBagSlot(target, output, quantity, buffs);
+        Array.Clear(workbench, 0, workbench.Length);
+        AddToBagSlot(target, output, quantity);
         Changed?.Invoke();
         return true;
     }
@@ -339,7 +289,7 @@ public sealed class InventoryState
     internal AlchemyItem FindItem(string itemId) =>
         itemId != null && catalog.TryGetValue(itemId, out var item) ? item : null;
 
-    private bool TryFindAddSlot(AlchemyItem item, int quantity, SpellBuffs buffs, out ItemSlot target)
+    private bool TryFindAddSlot(AlchemyItem item, int quantity, out ItemSlot target)
     {
         ItemSlot? free = null;
         for (var bag = 0; bag < bags.Length; bag++)
@@ -355,13 +305,14 @@ public sealed class InventoryState
                     continue;
 
                 var existing = bags[bag][i];
-                if (existing != null && existing.Matches(item, buffs) && int.MaxValue - existing.Quantity >= quantity)
+                if (existing != null && existing.Item.id == item.id &&
+                    (item.unlimited || int.MaxValue - existing.Quantity >= quantity))
                 {
                     target = slot;
                     return true;
                 }
 
-                if (free == null && existing == null && !IsReservedForAnotherItem(slot, item, buffs))
+                if (free == null && existing == null && !IsReservedForAnotherItem(slot, item))
                     free = slot;
             }
         }
@@ -370,21 +321,30 @@ public sealed class InventoryState
         return free.HasValue;
     }
 
-    // 台上的字段保留来源位置，避免中途入包的其他物品占用原格
-    private bool IsReservedForAnotherItem(ItemSlot slot, AlchemyItem item, SpellBuffs buffs)
+    // 有限字段暂时离开库存时，来源位置保留给同一物品。
+    private bool IsReservedForAnotherItem(ItemSlot slot, AlchemyItem item)
     {
-        foreach (var stack in workbench)
-            if (stack != null && !stack.Portions[0].Matches(item, buffs) && stack.ContainsHome(slot))
+        foreach (var entry in workbench)
+            if (entry != null && !entry.Item.unlimited && entry.Item.id != item.id &&
+                entry.Home.Bag == slot.Bag && entry.Home.Index == slot.Index)
                 return true;
         return false;
     }
 
-    private void AddToBagSlot(ItemSlot target, AlchemyItem item, int quantity, SpellBuffs buffs = null)
+    private bool AddToBagSlot(ItemSlot target, AlchemyItem item, int quantity)
     {
         var existing = bags[target.Bag][target.Index];
         if (existing == null)
-            bags[target.Bag][target.Index] = new InventoryEntry(item, target, bagConfigs[target.Bag], quantity, buffs);
-        else
-            existing.Quantity += quantity;
+        {
+            bags[target.Bag][target.Index] = new InventoryEntry(
+                item, target, bagConfigs[target.Bag], item.unlimited ? 1 : quantity);
+            return true;
+        }
+
+        if (item.unlimited)
+            return false;
+
+        existing.Quantity += quantity;
+        return true;
     }
 }

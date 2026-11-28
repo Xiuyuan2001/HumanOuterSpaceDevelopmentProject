@@ -17,7 +17,7 @@ MonoBehaviour:
     kind: 0
     name: "\u53D8\u8F7B"
     icon: {fileID: 0}
-    description: 
+    description: "\u6307\u5411\u91CD\u91CF\u51CF\u8F7B"
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: '&&&&'
     weight: 0
@@ -25,12 +25,13 @@ MonoBehaviour:
     additionalHostFacilityIds: []
     waterResponse: 0
     tags: []
-    unlimited: 0
+    unlimited: 1
+    buffs: []
   - id: strength_field
     kind: 0
     name: "\u529B\u5927\u65E0\u7A77"
     icon: {fileID: 0}
-    description: 
+    description: "\u6307\u5411\u529B\u91CF\u589E\u5F3A"
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: "\xA5\xA5\xA5"
     weight: 0
@@ -38,7 +39,8 @@ MonoBehaviour:
     additionalHostFacilityIds: []
     waterResponse: 0
     tags: []
-    unlimited: 0
+    unlimited: 1
+    buffs: []
   - id: beaker
     kind: 1
     name: "\u91CF\u676F"
@@ -51,7 +53,8 @@ MonoBehaviour:
     additionalHostFacilityIds: []
     waterResponse: 0
     tags: []
-    unlimited: 0
+    unlimited: 1
+    buffs: []
   - id: crucible
     kind: 1
     name: "\u5769\u57DA"
@@ -64,7 +67,8 @@ MonoBehaviour:
     additionalHostFacilityIds: []
     waterResponse: 0
     tags: []
-    unlimited: 0
+    unlimited: 1
+    buffs: []
   - id: labScale
     kind: 1
     name: "\u5929\u5E73"
@@ -81,7 +85,8 @@ MonoBehaviour:
       label: 
       value: 
       showInCard: 0
-    unlimited: 0
+    unlimited: 1
+    buffs: []
   - id: light_box
     kind: 1
     name: "\u8F7B\u7BB1"
@@ -97,6 +102,7 @@ MonoBehaviour:
     waterResponse: 1
     tags: []
     unlimited: 1
+    buffs: []
   - id: heavy_box
     kind: 1
     name: "\u91CD\u7BB1"
@@ -110,6 +116,7 @@ MonoBehaviour:
     waterResponse: 0
     tags: []
     unlimited: 1
+    buffs: []
   - id: test_box
     kind: 1
     name: "\u5B9E\u9A8C\u7BB1"
@@ -127,6 +134,7 @@ MonoBehaviour:
       value: 
       showInCard: 0
     unlimited: 1
+    buffs: []
   - id: pool
     kind: 1
     name: "\u6C34\u6C60"
@@ -140,6 +148,7 @@ MonoBehaviour:
     waterResponse: 0
     tags: []
     unlimited: 1
+    buffs: []
   - id: waterpool
     kind: 1
     name: "\u6C34\u69FD"
@@ -156,7 +165,8 @@ MonoBehaviour:
       label: 
       value: 
       showInCard: 0
-    unlimited: 0
+    unlimited: 1
+    buffs: []
   - id: metal_ball
     kind: 1
     name: "\u91D1\u5C5E\u7403"
@@ -176,6 +186,7 @@ MonoBehaviour:
       value: 
       showInCard: 0
     unlimited: 1
+    buffs: []
   - id: poise_weight
     kind: 1
     name: "\u781D\u7801"
@@ -195,6 +206,7 @@ MonoBehaviour:
       value: 
       showInCard: 0
     unlimited: 1
+    buffs: []
   - id: test_spell
     kind: 2
     name: "\u8BD5\u9A8C\u7B26\u5492"
@@ -207,12 +219,13 @@ MonoBehaviour:
     additionalHostFacilityIds: []
     waterResponse: 0
     tags: []
-    unlimited: 0
+    unlimited: 1
+    buffs: []
   - id: lightness_spell
     kind: 2
     name: "\u53D8\u8F7B\u7B26\u5492"
     icon: {fileID: 21300000, guid: 1155f5674bf2425e80a4173a334f0afd, type: 3}
-    description: 
+    description: "\u4F7F\u5B9E\u9A8C\u4E2D\u7684\u76EE\u6807\u6682\u65F6\u53D8\u8F7B"
     fieldLabel: "\u672A\u77E5\u5B57\u6BB5"
     fieldText: 
     weight: 0
@@ -220,7 +233,11 @@ MonoBehaviour:
     additionalHostFacilityIds: []
     waterResponse: 0
     tags: []
-    unlimited: 0
+    unlimited: 1
+    buffs:
+    - type: 0
+      target: 0
+      amount: 0.01
   - id: failed_spell
     kind: 2
     name: "\u5931\u8D25\u7684\u7B26\u5492"
@@ -233,7 +250,8 @@ MonoBehaviour:
     additionalHostFacilityIds: []
     waterResponse: 0
     tags: []
-    unlimited: 0
+    unlimited: 1
+    buffs: []
   bags:
   - kind: 0
     label: "\u5B57\u6BB5\u80CC\u5305"
@@ -311,12 +329,7 @@ MonoBehaviour:
     label: "\u8303\u56F4"
   recipes:
   - {fileID: 11400000, guid: fdff7f6e215848e993db1cda48437189, type: 2}
-  buffRules:
-  - slotId: 
-    fieldItemId: lightness_spell
-    type: 0
-    amountPerUnit: 0.1
-    target: -1
   failedSpellId: failed_spell
+  unknownSpellIcon: {fileID: 21300000, guid: 3efca79701ca44809a8fba543fc59c05, type: 3}
   legacyWorkbenchSlots: []
   defaultBagIndex: 0

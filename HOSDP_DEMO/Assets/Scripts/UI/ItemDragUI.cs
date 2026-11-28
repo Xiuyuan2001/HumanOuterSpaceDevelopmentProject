@@ -9,6 +9,7 @@ public sealed class ItemDragUI : MonoBehaviour
     [SerializeField] private ItemCardUI spellCardPrefab;
 
     private InventoryState state;
+    private AlchemyPresentation presentation;
     private ItemCardUI dragCard;
     private ItemCardUI spellCard;
     private ItemCardUI activeCard;
@@ -24,9 +25,10 @@ public sealed class ItemDragUI : MonoBehaviour
             throw new InvalidOperationException("共享拖拽层缺少物品卡片预制体引用。");
     }
 
-    internal void Initialize(InventoryState state)
+    internal void Initialize(InventoryState state, AlchemyPresentation presentation)
     {
         this.state = state;
+        this.presentation = presentation;
         dragCard = CreateCard(dragCardPrefab, "Dragged Item");
         spellCard = spellCardPrefab != null ? CreateCard(spellCardPrefab, "Dragged Spell") : dragCard;
     }
@@ -62,10 +64,16 @@ public sealed class ItemDragUI : MonoBehaviour
         pointer = eventData.pointerId;
         activeCard = entry.Item.kind == BagKind.Spell ? spellCard : dragCard;
         activeCardRect = (RectTransform)activeCard.transform;
-        activeCard.Display(entry, slot.IsWorkbench ? entry.Quantity : 1);
+        RefreshPresentation();
         activeCard.gameObject.SetActive(true);
         UpdatePosition(eventData);
         return true;
+    }
+
+    internal void RefreshPresentation()
+    {
+        if (activeCard != null)
+            activeCard.Display(draggedEntry, presentation);
     }
 
     // 拖拽过程中更新物品卡片（Dragged Item Prefab - ItemSlot Prefab）的位置

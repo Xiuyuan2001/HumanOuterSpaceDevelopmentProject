@@ -14,48 +14,81 @@ public abstract class ItemCardUI : MonoBehaviour
     [SerializeField] private TMP_Text weightText;
     [SerializeField] private Image icon;
     [SerializeField] private TMP_Text buffText;
+    [SerializeField] private Graphic guessUnderline;
+    [SerializeField] private TMP_Text fieldDetails;
     [SerializeField] private Color occupiedColor;
     [SerializeField] private Color emptyColor;
 
-    internal void Display(InventoryEntry entry, int? draggedQuantity = null)
+    private bool guessEditing;
+    private bool displaysField;
+    private bool hasGuess;
+    protected string DisplayedFieldId { get; private set; }
+
+    internal void Display(InventoryEntry entry, AlchemyPresentation presentation)
     {
         var occupied = entry != null;
-        var showsFieldText = occupied && entry.ShowsFieldText;
+        var item = entry?.Item;
+        var isField = item?.kind == BagKind.Field;
+        var isSpell = item?.kind == BagKind.Spell;
+        displaysField = occupied && !isSpell && (isField || entry.ShowsFieldText);
+        DisplayedFieldId = isField ? item.id : null;
+        var guess = isField ? presentation.Knowledge.GetGuess(item.id) : string.Empty;
+        hasGuess = guess.Length > 0;
         background.color = occupied ? occupiedColor : emptyColor;
-        title.gameObject.SetActive(showsFieldText);
-        field.gameObject.SetActive(showsFieldText);
-        itemName.gameObject.SetActive(occupied && !showsFieldText);
-        stackSize.gameObject.SetActive(occupied && entry.Item.kind != BagKind.Facility);
-        weightText.gameObject.SetActive(SetWeightText(weightText, entry?.Item));
+        title.gameObject.SetActive(displaysField && !guessEditing);
+        field.gameObject.SetActive(displaysField);
+        itemName.gameObject.SetActive(occupied && !displaysField);
+        stackSize.gameObject.SetActive(false);
+        weightText.gameObject.SetActive(SetWeightText(weightText, item));
         if (icon != null)
         {
-            var showsIcon = occupied && !showsFieldText && entry.Item.icon != null;
-            icon.gameObject.SetActive(showsIcon);
-            if (showsIcon)
-                icon.sprite = entry.Item.icon;
+            icon.sprite = isSpell ? presentation.SpellIcon(item) : item?.icon;
+            icon.gameObject.SetActive(!displaysField && icon.sprite != null);
         }
 
         if (buffText != null)
         {
-            var showsBuffs = occupied && !entry.Buffs.IsEmpty;
-            buffText.gameObject.SetActive(showsBuffs);
-            if (showsBuffs)
-                buffText.text = entry.Buffs.Summary;
+            var description = isSpell ? presentation.SpellDescription(item) : string.Empty;
+            if (isSpell && !presentation.IsUnknownSpell(item) && !entry.Buffs.IsEmpty)
+                description = string.IsNullOrEmpty(description) ? entry.Buffs.Summary :
+                    $"{description}\n{entry.Buffs.Summary}";
+
+            buffText.text = description;
+            buffText.gameObject.SetActive(!string.IsNullOrEmpty(description));
+        }
+
+        if (guessUnderline != null)
+            guessUnderline.gameObject.SetActive(hasGuess && !guessEditing);
+
+        if (fieldDetails != null)
+        {
+            var reveal = isField && presentation.Knowledge.DeveloperMode;
+            fieldDetails.text = reveal ? string.IsNullOrEmpty(item.description) ? item.name :
+                $"{item.name} · {item.description}" : string.Empty;
+            fieldDetails.gameObject.SetActive(reveal);
         }
 
         if (!occupied)
             return;
 
-        stackSize.text = (draggedQuantity ?? entry.Quantity).ToString();
-        if (showsFieldText)
+        if (displaysField)
         {
-            title.text = entry.Item.fieldLabel;
-            field.text = entry.Item.fieldText;
+            title.text = isField ? guess.Length == 0 ? "???" : guess : item.fieldLabel;
+            field.text = item.fieldText;
         }
         else
         {
-            itemName.text = entry.Item.name;
+            itemName.text = isSpell ? presentation.SpellName(item) : item.name;
         }
+    }
+
+    internal RectTransform SetGuessEditing(bool editing)
+    {
+        guessEditing = editing;
+        title.gameObject.SetActive(displaysField && !editing);
+        if (guessUnderline != null)
+            guessUnderline.gameObject.SetActive(hasGuess && !editing);
+        return title.rectTransform;
     }
 
     internal static bool SetWeightText(TMP_Text text, AlchemyItem item)

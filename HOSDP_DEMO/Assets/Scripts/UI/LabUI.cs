@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -10,7 +9,7 @@ public sealed class LabUI : RoomUI
 {
     [SerializeField] private LabStatusUI status;
     [SerializeField] private TMP_Text facilityHeading;
-    [SerializeField] private Button completeButton;
+    [SerializeField] private HoldButton completeButton;
     [SerializeField] private Button leftArrowButton;
     [SerializeField] private Button rightArrowButton;
     [SerializeField] private GameObject singleLayout;
@@ -19,11 +18,13 @@ public sealed class LabUI : RoomUI
     [SerializeField] private LabDropTarget equipmentTarget;
     [SerializeField] private LabDropTarget leftTarget;
     [SerializeField] private LabDropTarget rightTarget;
+    [SerializeField] private LabSpellSlot[] spellSlots;
     [SerializeField] private LabEquipmentView[] equipmentViews;
 
     private LabSessionState labState;
     private InventoryState inventory;
     private ItemDragUI drag;
+    private AlchemyPresentation presentation;
     private int layoutIndex;
 
     internal override BagKind DefaultBag => BagKind.Facility;
@@ -45,12 +46,22 @@ public sealed class LabUI : RoomUI
 
         inventory = session.Inventory;
         this.drag = drag;
+        presentation = session.Presentation;
         status.ValidateReferences();
+        status.Initialize(presentation);
         facilityHeading.text = "实验设施";
         singleTarget.Initialize(this);
         equipmentTarget.Initialize(this);
         leftTarget.Initialize(this);
         rightTarget.Initialize(this);
+        completeButton.ValidateReferences();
+        if (spellSlots == null || spellSlots.Length != 4)
+            throw new InvalidOperationException("Lab 必须为单框和三框绑定四个符咒框。");
+
+        var spellRoles = new HashSet<LabSlotRole>();
+        foreach (var slot in spellSlots)
+            if (slot == null || !spellRoles.Add(slot.Initialize(this)))
+                throw new InvalidOperationException("Lab 的符咒框必须各自对应一个不同的物品框。");
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var view in equipmentViews)
@@ -73,26 +84,19 @@ public sealed class LabUI : RoomUI
 
         leftArrowButton.onClick.AddListener(() => CycleLayout(-1));
         rightArrowButton.onClick.AddListener(() => CycleLayout(1));
-        completeButton.onClick.AddListener(OnCompleteClicked);
+        completeButton.Completed += CompleteExperiment;
         leftArrowButton.interactable = true;
         rightArrowButton.interactable = true;
         OpenLayout(0);
         status.ResetVisit();
+        presentation.Knowledge.Changed += RefreshPresentation;
     }
 
-    internal void Drop(LabSlotRole role, PointerEventData eventData)
+    internal void DropFacility(LabSlotRole role, PointerEventData eventData)
     {
         if (!drag.TryGetLabDrop(eventData, out var source, out var entry))
             return;
 
-        if (entry.Item.kind == BagKind.Spell)
-            TryCast(role, source, entry);
-        else if (entry.Item.kind == BagKind.Facility)
-            TryPlace(role, source, entry);
-    }
-
-    private void TryPlace(LabSlotRole role, ItemSlot source, InventoryEntry entry)
-    {
         if (!labState.CanPlace(role, entry.Item))
             return;
 
@@ -105,24 +109,38 @@ public sealed class LabUI : RoomUI
         status.ReportOperation($"放置了一个『{entry.Item.name}』");
     }
 
-    private void TryCast(LabSlotRole role, ItemSlot source, InventoryEntry entry)
+    internal void DropSpell(LabSlotRole role, PointerEventData eventData)
     {
-        var target = labState.Get(role);
-        if (target == null || !labState.CanApplyLightness(role, entry.Buffs) ||
-            !inventory.CanSpendSpell(source, entry))
-            return;
-
-        var before = target.Lightness;
-        if (!labState.TryApplyLightness(role, entry.Buffs) ||
-            !inventory.TrySpendSpell(source, entry))
+        if (!drag.TryGetLabDrop(eventData, out var source, out var entry) ||
+            !labState.TryQueueSpell(role, source, entry))
             return;
 
         drag.Cancel();
         Refresh();
-        var applied = target.Lightness - before;
-        status.ReportOperation(
-            $"对『{target.Item.name}』施放『{entry.Item.name}』：减重 {FormatPercent(applied)}，" +
-            $"当前重量 {FormatWeight(target.CurrentWeight)}");
+    }
+
+    internal void ClearSpell(LabSlotRole role)
+    {
+        if (labState.ClearSpell(role))
+            Refresh();
+    }
+
+    private void ApplyPendingSpell(PendingLabSpell pending)
+    {
+        var target = labState.Get(pending.Target);
+        var spell = pending.Entry;
+        var beforeWeight = target.CurrentWeight;
+        var beforeLightness = target.Lightness;
+        if (inventory.GetLabMovableItem(pending.Source) != spell ||
+            !target.TryApplyLightness(spell.Item.id, spell.Buffs.Lightness))
+        {
+            status.ReportSpell(spell.Item, target.Item, beforeWeight, beforeWeight, 0m);
+            return;
+        }
+
+        inventory.SpendSpell(pending.Source, spell);
+        status.ReportSpell(spell.Item, target.Item, beforeWeight, target.CurrentWeight,
+            target.Lightness - beforeLightness);
     }
 
     private void CycleLayout(int direction)
@@ -149,12 +167,14 @@ public sealed class LabUI : RoomUI
 
     private void Refresh()
     {
-        singleTarget.Display(labState.Single, "拖入实验物品");
-        equipmentTarget.Display(labState.Equipment, "拖入器材");
+        var spellTarget = labState.PendingSpell?.Target;
+        singleTarget.Display(labState.Single, "拖入实验物品", spellTarget == LabSlotRole.Single);
+        equipmentTarget.Display(labState.Equipment, "拖入器材", spellTarget == LabSlotRole.Equipment);
 
         var sampleHint = labState.Equipment != null ? "拖入样本" : "先放置器材";
-        leftTarget.Display(labState.Get(LabSlotRole.Left), sampleHint);
-        rightTarget.Display(labState.Get(LabSlotRole.Right), sampleHint);
+        leftTarget.Display(labState.Get(LabSlotRole.Left), sampleHint, spellTarget == LabSlotRole.Left);
+        rightTarget.Display(labState.Get(LabSlotRole.Right), sampleHint, spellTarget == LabSlotRole.Right);
+        RefreshSpellSlots();
 
         foreach (var view in equipmentViews)
             view.Present(labState.Equipment != null && view.FacilityId == labState.Equipment.Item.id);
@@ -163,23 +183,19 @@ public sealed class LabUI : RoomUI
         facilityHeading.text = "实验设施";
     }
 
-    private void OnCompleteClicked()
+    private void CompleteExperiment()
     {
+        if (!labState.CanComplete)
+            return;
+
         drag.Cancel();
-        if (layoutIndex == 0)
-        {
-            if (labState.Single == null)
-                return;
+        if (labState.PendingSpell is PendingLabSpell pending)
+            ApplyPendingSpell(pending);
 
+        if (labState.Layout == LabLayoutMode.Single)
             status.ReportOperation($"单框实验：放入『{labState.Single.Item.name}』");
-        }
         else
-        {
-            if (labState.Equipment == null)
-                return;
-
             status.ReportOperation(FindEquipment(labState.Equipment.Item.id).Evaluate(labState));
-        }
 
         ResetLab();
     }
@@ -192,6 +208,7 @@ public sealed class LabUI : RoomUI
 
     private void ResetLab()
     {
+        completeButton.CancelHold();
         labState.Reset();
         foreach (var view in equipmentViews)
             view.Present(false);
@@ -208,9 +225,21 @@ public sealed class LabUI : RoomUI
         throw new InvalidOperationException($"已完成判定但找不到器材『{itemId}』的视图。");
     }
 
-    private static string FormatPercent(decimal value) =>
-        (value * 100m).ToString("0.#", CultureInfo.InvariantCulture) + "%";
+    private void RefreshPresentation()
+    {
+        RefreshSpellSlots();
+        status.RefreshPresentation();
+    }
 
-    private static string FormatWeight(float value) =>
-        value.ToString("0.##", CultureInfo.InvariantCulture);
+    private void RefreshSpellSlots()
+    {
+        foreach (var slot in spellSlots)
+            slot.Display(labState, presentation);
+    }
+
+    private void OnDestroy()
+    {
+        if (presentation != null)
+            presentation.Knowledge.Changed -= RefreshPresentation;
+    }
 }

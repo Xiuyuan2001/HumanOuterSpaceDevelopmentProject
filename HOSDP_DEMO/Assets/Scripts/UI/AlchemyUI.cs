@@ -7,6 +7,7 @@ public sealed class AlchemyUI : RoomUI
     [SerializeField] private AlchemyDemoConfig previewConfig;
 
     private InventoryState inventory;
+    private AlchemyKnowledge knowledge;
 
     internal override BagKind DefaultBag => BagKind.Field;
     internal override RoomDragMode DragMode => RoomDragMode.Workbench;
@@ -18,21 +19,21 @@ public sealed class AlchemyUI : RoomUI
             throw new InvalidOperationException("Table 缺少 WorkbenchUI 引用。");
 
         workbench.ValidateReferences();
-        workbench.Build(session.Config, session.Inventory, drag, (prefab, parent) => Instantiate(prefab, parent));
+        workbench.Build(session.Config, session.Inventory, drag, (prefab, parent) => Instantiate(prefab, parent),
+            session.Presentation);
         workbench.InitializeSmelting(new SmeltingService(session.Config, session.Inventory));
         inventory = session.Inventory;
+        knowledge = session.Presentation.Knowledge;
+        inventory.Changed += workbench.Refresh;
+        knowledge.Changed += workbench.RefreshPresentation;
     }
 
-    private void OnEnable()
-    {
-        if (inventory != null)
-            inventory.Changed += workbench.Refresh;
-    }
-
-    private void OnDisable()
+    private void OnDestroy()
     {
         if (inventory != null)
             inventory.Changed -= workbench.Refresh;
+        if (knowledge != null)
+            knowledge.Changed -= workbench.RefreshPresentation;
     }
 
 #if UNITY_EDITOR

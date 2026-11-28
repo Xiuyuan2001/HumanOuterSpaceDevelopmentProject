@@ -78,7 +78,7 @@ public sealed class AlchemyItem
     [Tooltip("实验设施卡片左侧显示的图标")]
     public Sprite icon;
 
-    [Tooltip("实验设施卡片下方显示的说明")]
+    [Tooltip("展示物品用途的说明。未知字段和未解密符咒的说明在开发者模式下可见。")]
     public string description;
 
     [Tooltip("字段卡片上方显示的小字")]
@@ -104,6 +104,9 @@ public sealed class AlchemyItem
 
     [Tooltip("是否可以无限使用")]
     public bool unlimited;
+
+    [Tooltip("符咒的词条。按最终生成的符咒物品配置。")]
+    public List<SpellBuffDefinition> buffs = new List<SpellBuffDefinition>();
 
     internal bool IsStandaloneFacility =>
         kind == BagKind.Facility && string.IsNullOrWhiteSpace(hostFacilityId) &&
@@ -208,11 +211,11 @@ public sealed class AlchemyDemoConfig : ScriptableObject
 
     public SmeltingRecipe[] recipes = Array.Empty<SmeltingRecipe>();        // 配方List配置 - 在 Array 中添加 SO 配置
 
-    [Tooltip("成功熔炼时按实际扣除的工作台字段生成符咒效果。")]
-    public SpellBuffRule[] buffRules = Array.Empty<SpellBuffRule>();
-
     [Tooltip("未匹配配方时加入符咒背包的产物 ID")]
     public string failedSpellId;
+
+    [Tooltip("未解密符咒共用的图标")]
+    public Sprite unknownSpellIcon;
 
     [FormerlySerializedAs("workbenchSlots")]
     [SerializeField, HideInInspector] private string[] legacyWorkbenchSlots = Array.Empty<string>();
@@ -220,7 +223,7 @@ public sealed class AlchemyDemoConfig : ScriptableObject
     [Tooltip("按背包列表顺序从 0 开始。-1 时优先打开字段背包")]
     [SerializeField, Min(-1)] private int defaultBagIndex = -1;
 
-    // 装配入口统一校验：空规则列表有效，已填写的引用和数值必须完整。
+    // 装配时集中校验手配词条和单格工作台配方。
     internal void Validate()
     {
         if (items == null)
@@ -231,32 +234,28 @@ public sealed class AlchemyDemoConfig : ScriptableObject
             workbench = Array.Empty<WorkbenchSlotConfig>();
         if (recipes == null)
             recipes = Array.Empty<SmeltingRecipe>();
-        if (buffRules == null)
-            buffRules = Array.Empty<SpellBuffRule>();
-
-        var slotIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var slot in GetWorkbenchSlots())
-            if (slot != null && !string.IsNullOrWhiteSpace(slot.id))
-                slotIds.Add(slot.id);
-
-        for (var i = 0; i < buffRules.Length; i++)
+        foreach (var item in items)
         {
-            var rule = buffRules[i];
-            if (rule == null)
-                throw new InvalidOperationException($"Buff 规则 #{i + 1} 为空。");
-            if (string.IsNullOrWhiteSpace(rule.slotId) || !slotIds.Contains(rule.slotId))
-                throw new InvalidOperationException($"Buff 规则 #{i + 1} 引用了不存在的工作台槽位『{rule.slotId}』。");
+            if (item?.kind != BagKind.Spell || item.buffs == null)
+                continue;
 
-            var field = Array.Find(items, item => item != null && item.id == rule.fieldItemId);
-            if (field == null || field.kind != BagKind.Field)
-                throw new InvalidOperationException($"Buff 规则 #{i + 1} 引用了不存在的字段物品『{rule.fieldItemId}』。");
-            if (!Enum.IsDefined(typeof(SpellBuffType), rule.type))
-                throw new InvalidOperationException($"Buff 规则 #{i + 1} 的类型无效。");
-            if (rule.amountPerUnit <= 0f || rule.amountPerUnit > 1f)
-                throw new InvalidOperationException($"Buff 规则 #{i + 1} 的每份数值必须在 (0, 1] 之间。");
-            if (rule.target == 0)
-                throw new InvalidOperationException($"Buff 规则 #{i + 1} 没有选择目标类别。");
+            for (var i = 0; i < item.buffs.Count; i++)
+            {
+                var buff = item.buffs[i];
+                var label = $"符咒『{item.id}』的词条 #{i + 1}";
+                if (buff == null || buff.type != SpellBuffType.Lightness || buff.target != LabBuffTarget.Facility)
+                    throw new InvalidOperationException($"{label}缺少有效的效果或目标。");
+                if (!(buff.amount > 0f && buff.amount <= 1f))
+                    throw new InvalidOperationException($"{label}的减重比例必须在 (0, 1] 之间。");
+            }
         }
+
+        foreach (var recipe in recipes)
+            if (recipe != null)
+                foreach (var ingredient in recipe.ingredients)
+                    if (ingredient != null && ingredient.quantity > 1)
+                        throw new InvalidOperationException(
+                            $"配方『{recipe.name}』的槽位『{ingredient.slotId}』只能要求一份字段。");
 
         if (!string.IsNullOrWhiteSpace(failedSpellId) &&
             Array.Find(items, item => item != null && item.id == failedSpellId)?.kind != BagKind.Spell)

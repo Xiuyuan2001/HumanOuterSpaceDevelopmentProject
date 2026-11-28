@@ -422,6 +422,7 @@ MonoBehaviour:
   slotPrefab: {fileID: 2733506894425238130, guid: f6f489afc2850497cb78173af12d2f46, type: 3}
   spellSlotPrefab: {fileID: 2733506894425238130, guid: ae75223c6b398460ba0c02262948a171, type: 3}
   facilitySlotPrefab: {fileID: 6630384154920106429, guid: ee8e9131d79154906a6c4ccec987c3fa, type: 3}
+  fieldGuessPrefab: {fileID: 9003172140238280997, guid: 42241e7eb77214dc1b2c04eefec0f50a, type: 3}
   selectedTab: {r: 0.7882353, g: 0.85882354, b: 0.9607843, a: 1}
   idleTab: {r: 0.92941177, g: 0.9411765, b: 0.95686275, a: 1}
 --- !u!1 &6551548628137882618
